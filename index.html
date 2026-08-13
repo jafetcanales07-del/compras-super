@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Compras Súper</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#007bff">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>
+:root{--bg:#fafafa;--card:#fff;--text:#111;--muted:#666;--border:#ddd;--btn:#007bff;--danger:#d9534f;--ok:#2e8b57;--warn:#f0ad4e}
+@media (prefers-color-scheme: dark){:root{--bg:#121212;--card:#1b1b1b;--text:#eaeaea;--muted:#bdbdbd;--border:#2a2a2a;--btn:#0a84ff;--danger:#ff6b6b;--ok:#55c78b;--warn:#f0ad4e}}
+*{box-sizing:border-box} body{margin:0;font-family:"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text)}
+.wrap{max-width:760px;margin:0 auto;padding:10px} header{display:flex;flex-direction:column;gap:10px;margin-bottom:10px} h1{font-size:1.3rem;margin:0}
+.card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:10px}.muted{color:var(--muted)}
+.toolbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.stat{padding:7px 9px;border:1px solid var(--border);border-radius:8px;font-weight:600}
+button.primary{background:var(--btn);color:#fff;border:none;padding:9px 11px;border-radius:7px;cursor:pointer;font-weight:600} button.ghost{background:transparent;border:1px solid var(--border);padding:8px 10px;border-radius:7px;cursor:pointer}
+#formulario{display:grid;grid-template-columns:1.7fr .65fr .8fr .8fr .8fr .8fr .8fr auto;gap:6px;margin-top:10px;align-items:end}
+label{display:block;font-size:.75rem;color:var(--muted);margin-bottom:3px} input,select{width:100%;padding:8px;border:1px solid var(--border);border-radius:7px;background:transparent;color:var(--text)}
+.field{min-width:0}.sugerencias{position:absolute;background:var(--card);border:1px solid var(--border);border-radius:7px;margin-top:2px;z-index:1000;max-height:160px;overflow-y:auto;width:100%;display:none}.sugerencias div{padding:7px;cursor:pointer}.sugerencias div:hover{background:var(--border)}
+.tabs{display:flex;gap:4px;margin-bottom:8px}.tabs button{flex:1;font-size:.95rem;padding:7px}.active-tab{font-weight:700;border-bottom:2px solid var(--btn)}
+.table-wrap{overflow-x:auto} table{width:100%;border-collapse:collapse;font-size:.9rem;margin-top:6px} th,td{border:1px solid var(--border);padding:6px;text-align:center} th{color:var(--muted)} td.left{text-align:left}
+.totales{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-top:10px}.summary{border:1px solid var(--border);border-radius:8px;padding:8px}.summary strong{display:block;font-size:.75rem;color:var(--muted);margin-bottom:3px}.total-general{font-weight:700}.ahorro{font-weight:600;color:var(--ok)}.comparativo{font-size:.9rem}.over{color:var(--danger)!important}.under{color:var(--ok)!important}
+.discount{color:#2e8b57;font-weight:600}.badge{display:inline-block;font-size:.72rem;padding:2px 6px;border-radius:999px;border:1px solid var(--border);margin-left:4px}.badge.weight{color:var(--ok)}
+.modal-backdrop{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.45);z-index:9999}.modal{background:var(--card);border-radius:10px;padding:16px;width:90%;max-width:340px;border:1px solid var(--border)}.modal h3{margin:0 0 8px}.modal-actions{display:flex;gap:6px;justify-content:flex-end;margin-top:10px}
+.history-item{border-bottom:1px solid var(--border);padding:9px 0}.history-title{font-weight:700}.history-meta{font-size:.85rem;color:var(--muted);margin:3px 0 6px}.hint{font-size:.78rem;color:var(--muted);margin-top:6px}
+@media(max-width:680px){#formulario{grid-template-columns:1fr 1fr 1fr}.form-product{grid-column:1/-1}.form-action{grid-column:1/-1}.totales{grid-template-columns:1fr 1fr}table th,table td{font-size:.82rem;padding:5px}}
+@media(max-width:420px){#formulario{grid-template-columns:1fr 1fr}.totales{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>🛒 Compras Súper</h1>
+  <div class="muted" style="font-size:.85rem">Agrega productos, agrupa automáticamente los que tienen el mismo nombre, controla presupuesto y guarda historial.</div>
+  <div class="toolbar">
+    <div class="stat">Presupuesto: <span id="presupuestoValor">—</span> <small id="presupuestoNote">(no definido)</small></div>
+    <button class="ghost" id="cambiarPresBtn">Cambiar</button>
+    <button class="ghost" id="reiniciarBtn" style="border-color:var(--danger);color:var(--danger)">Reiniciar</button>
+    <button class="primary" id="descargarCSV">⬇️ CSV</button>
+    <button class="primary" id="descargarExcel">📘 Excel</button>
+  </div>
+</header>
+
+<div class="tabs"><button id="tabLista" class="active-tab">Lista Actual</button><button id="tabHistorial">Historial</button></div>
+
+<div id="contenedorLista" class="card">
+  <input id="filtro" type="text" placeholder="🔎 Buscar producto..." style="width:100%;margin-bottom:6px">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><div>Total productos: <span id="countItems">0</span></div><div class="muted" style="font-size:.8rem">Los nombres iguales se agrupan</div></div>
+
+  <div id="formulario">
+    <div class="field form-product" style="position:relative">
+      <label>Producto</label><input id="detalle" type="text" placeholder="Ej. Lomo de cerdo" autocomplete="off"><div id="sugerencias" class="sugerencias"></div>
+    </div>
+    <div class="field"><label>Cantidad</label><input id="cantidad" type="number" min="1" max="1000" step="1" placeholder="1"></div>
+    <div class="field"><label>Unidad de compra</label><select id="unidadCompra"><option value="unidad">unidad(es)</option><option value="bolsa">bolsa(s)</option><option value="paquete">paquete(s)</option><option value="botella">botella(s)</option><option value="caja">caja(s)</option><option value="lata">lata(s)</option><option value="frasco">frasco(s)</option><option value="docena">docena(s)</option><option value="otro">otro</option></select></div>
+    <div class="field"><label>Peso por unidad <span class="muted">(opcional)</span></label><input id="peso" type="number" min="0" step="0.01" placeholder="1.00"></div>
+    <div class="field"><label>Unidad de peso</label><select id="unidadPeso"><option value="lb">lb</option><option value="kg">kg</option><option value="oz">oz</option></select></div>
+    <div class="field"><label>Precio normal</label><input id="precioNormal" type="number" min="0" step="0.01" placeholder="4.50"></div>
+    <div class="field"><label>Precio con descuento <span class="muted">(opcional)</span></label><input id="precioDescuento" type="number" min="0" step="0.01" placeholder="4.20"></div>
+    <div class="field form-action"><button class="primary" id="agregarBtn" style="width:100%">Agregar</button></div>
+  </div>
+  <div class="hint">La unidad de compra indica cómo cuentas el producto (unidad, bolsa, botella, paquete, etc.). El peso es opcional y sirve para carnes, queso, frutas u otros productos vendidos por peso. Ejemplo: agregas 1 bolsa de lomo de cerdo de 1 lb a $4.50 y luego otra de 1 lb a $4.60; se agrupan en una sola línea. Si hay descuento, escribe también el precio normal y el precio con descuento.</div>
+
+  <div class="table-wrap">
+    <table id="tablaCompras">
+      <thead><tr><th>Producto</th><th>Cant.</th><th>Peso total</th><th>Precio prom.</th><th>Total</th><th>Acciones</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <div class="totales">
+    <div class="summary"><strong>PRODUCTOS</strong><span id="countItems2">0</span></div>
+    <div class="summary"><strong>UNIDADES</strong><span id="totalUnidades">0</span></div>
+    <div class="summary"><strong>PESO TOTAL</strong><span id="pesoGeneral">0.00 lb</span></div>
+    <div class="summary total-general"><strong>TOTAL</strong><span id="totalGeneral">$0.00</span></div>
+    <div class="summary ahorro"><strong>AHORRO</strong><span id="totalAhorro">$0.00</span></div>
+    <div class="summary" style="grid-column:span 3"><strong>PRESUPUESTO</strong><span id="comparativoTexto">—</span></div>
+  </div>
+</div>
+
+<div id="contenedorHistorial" class="card" style="display:none"><h3 style="margin-top:0">🕓 Historial de Compras</h3><div id="listaHistorial"></div></div>
+</div>
+
+<div id="modalPresupuesto" class="modal-backdrop" style="display:none"><div class="modal"><h3>¿Cuál es tu presupuesto?</h3><input id="inputPresupuesto" type="number" placeholder="0.00" step="0.01" min="0"><div class="modal-actions"><button class="ghost" id="skipPres">Omitir</button><button class="primary" id="savePres">Guardar</button></div></div></div>
+
+<script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+<script>
+let compras=[], editIndex=null, presupuesto=null;
+let historial=JSON.parse(localStorage.getItem("historialCompras"))||[];
+const $=id=>document.getElementById(id);
+const tablaBody=$("tablaCompras").querySelector("tbody"), filtro=$("filtro"), detalleInput=$("detalle"), sugerenciasBox=$("sugerencias");
+const presupuestoValor=$("presupuestoValor"), presupuestoNote=$("presupuestoNote"), cambiarPresBtn=$("cambiarPresBtn"), reiniciarBtn=$("reiniciarBtn");
+const totalGeneralEl=$("totalGeneral"), totalAhorroEl=$("totalAhorro"), comparativoTexto=$("comparativoTexto");
+
+function normalizarNombre(t){return String(t||"").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\s+/g," ");}
+function redondear(n){return Math.round((Number(n)+Number.EPSILON)*100)/100;}
+function escapar(s){return String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]));}
+function recalcularGrupo(c){
+  c.unidadesPorTipo={}; c.lotes.forEach(l=>{const u=l.unidadCompra||"unidad"; c.unidadesPorTipo[u]=(c.unidadesPorTipo[u]||0)+Number(l.cantidad||0)});
+  c.cantidad=Number(c.lotes.reduce((a,l)=>a+Number(l.cantidad||0),0));
+  c.totalNormal=redondear(c.lotes.reduce((a,l)=>a+Number(l.cantidad||0)*Number(l.precioNormal||l.precio||0),0));
+  c.total=redondear(c.lotes.reduce((a,l)=>a+Number(l.cantidad||0)*Number(l.precio||0),0));
+  c.ahorro=redondear(Math.max(0,c.totalNormal-c.total));
+  c.precioProm=c.cantidad?redondear(c.total/c.cantidad):0;
+  const pesos=c.lotes.filter(l=>Number(l.peso||0)>0);
+  const pesoUnidades=[...new Set(pesos.map(l=>l.unidadPeso||"lb"))];
+  c.esPeso=pesos.length>0;
+  c.pesoMixto=pesoUnidades.length>1;
+  c.unidadPeso=pesoUnidades[0]||"lb";
+  c.pesoTotal=c.pesoMixto?null:pesos.reduce((a,l)=>a+Number(l.cantidad||0)*Number(l.peso||0),0);
+}
+function migrarCompras(){
+  compras=compras.map(c=>{
+    if(c.lotes) {recalcularGrupo(c);return c;}
+    const precioNormal=Number(c.precioNormal||c.precio||0);
+    const precioDescuento=Number(c.precioDescuento||0);
+    const precio=precioDescuento>0&&precioDescuento<precioNormal?precioDescuento:precioNormal;
+    const lote={cantidad:Number(c.cantidad||1),unidadCompra:c.unidadCompra||"unidad",peso:Number(c.peso||0),unidadPeso:c.unidadPeso||"lb",precioNormal,precioDescuento,precio};
+    const n={detalle:c.detalle,lotes:[lote]};recalcularGrupo(n);return n;
+  });
+}
+function mostrarModalPresupuesto(){$("modalPresupuesto").style.display="flex";$("inputPresupuesto").value="";}
+function aplicarPresupuesto(v){if(v===null||isNaN(v)||Number(v)<0){presupuesto=null;presupuestoValor.textContent="—";presupuestoNote.textContent="(no definido)";}else{presupuesto=Number(v);presupuestoValor.textContent=`$${presupuesto.toFixed(2)}`;presupuestoNote.textContent="(presupuesto)";}actualizarTabla();}
+$("savePres").onclick=()=>{const v=parseFloat($("inputPresupuesto").value);if(!isNaN(v)&&v>=0){aplicarPresupuesto(v);$("modalPresupuesto").style.display="none";}else alert("Número inválido.");};
+$("skipPres").onclick=()=>{aplicarPresupuesto(null);$("modalPresupuesto").style.display="none";};
+cambiarPresBtn.onclick=()=>{$("inputPresupuesto").value=presupuesto??"";$("modalPresupuesto").style.display="flex";};
+
+function nombresSugeridos(texto){const q=normalizarNombre(texto),out=[];historial.forEach(h=>(h.compras||[]).forEach(c=>{if(normalizarNombre(c.detalle).includes(q)&&!out.includes(c.detalle))out.push(c.detalle);}));compras.forEach(c=>{if(normalizarNombre(c.detalle).includes(q)&&!out.includes(c.detalle))out.push(c.detalle)});return out.slice(0,10);}
+function mostrarSugerencias(){const s=nombresSugeridos(detalleInput.value);if(!detalleInput.value.trim()||!s.length){sugerenciasBox.style.display="none";return;}sugerenciasBox.innerHTML="";s.forEach(n=>{const d=document.createElement("div");d.textContent=n;d.onclick=()=>{detalleInput.value=n;sugerenciasBox.style.display="none";detalleInput.focus();};sugerenciasBox.appendChild(d)});sugerenciasBox.style.display="block";}
+detalleInput.addEventListener("input",mostrarSugerencias);document.addEventListener("click",e=>{if(!detalleInput.contains(e.target)&&!sugerenciasBox.contains(e.target))sugerenciasBox.style.display="none";});
+
+$("agregarBtn").onclick=()=>{
+  const detalle=detalleInput.value.trim(), cantidad=parseInt($("cantidad").value)||0, unidadCompra=$("unidadCompra").value, peso=parseFloat($("peso").value)||0, unidadPeso=$("unidadPeso").value, precioNormal=parseFloat($("precioNormal").value), precioDescuento=parseFloat($("precioDescuento").value)||0;
+  if(!detalle||cantidad<=0||isNaN(precioNormal)||precioNormal<0){alert("Completa producto, cantidad y precio normal correctamente.");return;}
+  if(precioDescuento<0 || (precioDescuento>0 && precioDescuento>precioNormal)){alert("El precio con descuento no puede ser mayor que el precio normal.");return;}
+  if(peso<0){alert("El peso no puede ser negativo.");return;}
+  const key=normalizarNombre(detalle);
+  const precioFinal=precioDescuento>0&&precioDescuento<precioNormal?precioDescuento:precioNormal;
+  const lote={cantidad,unidadCompra,peso,unidadPeso,precioNormal:redondear(precioNormal),precioDescuento:precioDescuento>0?redondear(precioDescuento):0,precio:redondear(precioFinal)};
+  if(editIndex!==null){
+    const existente=compras[editIndex];existente.detalle=detalle;existente.lotes=[lote];recalcularGrupo(existente);editIndex=null;$("agregarBtn").textContent="Agregar";
+  }else{
+    const idx=compras.findIndex(c=>normalizarNombre(c.detalle)===key);
+    if(idx>=0){compras[idx].lotes.push(lote);recalcularGrupo(compras[idx]);}
+    else{const nuevo={detalle,lotes:[lote]};recalcularGrupo(nuevo);compras.push(nuevo);}
+  }
+  limpiarFormulario();actualizarTabla();
+};
+function limpiarFormulario(){["detalle","cantidad","peso","precioNormal","precioDescuento"].forEach(id=>$(id).value="");$("unidadCompra").value="unidad";$("unidadPeso").value="lb";detalleInput.focus();}
+
+function actualizarTabla(){
+  migrarCompras();tablaBody.innerHTML="";const q=normalizarNombre(filtro.value);let total=0,ahorro=0,unidades=0,pesoLb=0;
+  compras.forEach((c,i)=>{
+    if(q&&!normalizarNombre(c.detalle).includes(q))return;
+    total+=c.total;unidades+=c.cantidad;ahorro+=Number(c.ahorro||0);if(c.esPeso&&c.unidadPeso==="lb")pesoLb+=c.pesoTotal;
+    const tr=document.createElement("tr");
+    const pesoTxt=c.esPeso?(c.pesoMixto?"Varias unidades":`${c.pesoTotal.toFixed(2)} ${c.unidadPeso}`):"—";
+    const unidadesTxt=Object.entries(c.unidadesPorTipo).map(([u,n])=>`${n} ${({unidad:"unidad(es)",bolsa:"bolsa(s)",paquete:"paquete(s)",botella:"botella(s)",caja:"caja(s)",lata:"lata(s)",frasco:"frasco(s)",docena:"docena(s)",otro:"unidad(es)"}[u]||u)}`).join(" + ");
+    const badge=c.esPeso?'<span class="badge weight">por peso</span>':'';
+    const oferta=c.ahorro>0?`<div class="discount">Ahorro: $${c.ahorro.toFixed(2)}</div>`:"";
+    tr.innerHTML=`<td class="left"><b>${escapar(c.detalle)}</b>${badge}<div class="muted" style="font-size:.74rem">${c.lotes.length} precio(s) registrado(s)${oferta}</div></td><td>${unidadesTxt}</td><td>${pesoTxt}</td><td>$${c.precioProm.toFixed(2)}</td><td>$${c.total.toFixed(2)}</td><td><button class="ghost" onclick="editarProducto(${i})">✏️</button> <button class="ghost" onclick="eliminarProducto(${i})">🗑️</button></td>`;
+    tablaBody.appendChild(tr);
+  });
+  totalGeneralEl.textContent=`$${total.toFixed(2)}`;totalAhorroEl.textContent=`$${ahorro.toFixed(2)}`;$('countItems').textContent=compras.length;$('countItems2').textContent=compras.length;$('totalUnidades').textContent=unidades;
+  const unidadesPeso=compras.filter(c=>c.esPeso).map(c=>c.unidadPeso);$('pesoGeneral').textContent=unidadesPeso.length?(pesoLb.toFixed(2)+" lb"):("0.00 lb");
+  if(presupuesto!==null){const diff=redondear(presupuesto-total);comparativoTexto.textContent=diff>=0?`Disponible: $${diff.toFixed(2)} de $${presupuesto.toFixed(2)}`:`Excedido: $${Math.abs(diff).toFixed(2)} sobre $${presupuesto.toFixed(2)}`;comparativoTexto.className=diff>=0?'under':'over';}else{comparativoTexto.textContent="Sin presupuesto definido";comparativoTexto.className="";}
+}
+window.editarProducto=i=>{const c=compras[i];if(c.lotes.length>1){alert("Este producto tiene varios precios/pesos agrupados. Para conservar todos los registros, elimínalo o agrega nuevas bolsas.");return;}const l=c.lotes[0];detalleInput.value=c.detalle;$("cantidad").value=l.cantidad;$("unidadCompra").value=l.unidadCompra||"unidad";$("peso").value=l.peso||"";$("unidadPeso").value=l.unidadPeso||"lb";$("precioNormal").value=l.precioNormal||l.precio||"";$("precioDescuento").value=l.precioDescuento||"";editIndex=i;$("agregarBtn").textContent="Actualizar";detalleInput.focus();};
+window.eliminarProducto=i=>{if(confirm(`¿Eliminar todo el grupo "${compras[i].detalle}"?`)){compras.splice(i,1);actualizarTabla();}};
+filtro.addEventListener("input",actualizarTabla);
+reiniciarBtn.onclick=()=>{if(confirm("¿Reiniciar la lista actual? El historial se conservará.")){compras=[];editIndex=null;actualizarTabla();}};
+
+function guardarHistorial(){if(compras.length===0)return;migrarCompras();const total=compras.reduce((a,c)=>a+c.total,0),ahorro=compras.reduce((a,c)=>a+Number(c.ahorro||0),0);historial.push({fecha:new Date().toISOString(),compras:JSON.parse(JSON.stringify(compras)),presupuesto,total,ahorro});localStorage.setItem("historialCompras",JSON.stringify(historial));}
+function mostrarHistorial(){const box=$("listaHistorial");box.innerHTML="";if(!historial.length){box.innerHTML='<i>No hay historial guardado.</i>';return;}historial.slice().reverse().forEach((h,ri)=>{const i=historial.length-1-ri,div=document.createElement("div");div.className="history-item";const fecha=new Date(h.fecha).toLocaleString();const cant=(h.compras||[]).length;div.innerHTML=`<div class="history-title">${fecha}</div><div class="history-meta">${cant} producto(s) · Total: $${Number(h.total||0).toFixed(2)} · Presupuesto: ${h.presupuesto!=null?'$'+Number(h.presupuesto).toFixed(2):'—'}</div><button class="ghost" onclick="verHistorial(${i})">Ver</button> <button class="ghost" onclick="eliminarHistorial(${i})" style="color:var(--danger);border-color:var(--danger)">🗑️</button>`;box.appendChild(div)});}
+window.verHistorial=i=>{compras=JSON.parse(JSON.stringify(historial[i].compras||[]));presupuesto=historial[i].presupuesto??null;actualizarTabla();$("tabLista").click();alert(`Mostrando compras del ${new Date(historial[i].fecha).toLocaleString()}`);};
+window.eliminarHistorial=i=>{if(confirm("¿Eliminar este historial?")){historial.splice(i,1);localStorage.setItem("historialCompras",JSON.stringify(historial));mostrarHistorial();}};
+
+function exportRows(){migrarCompras();return compras.map(c=>({Producto:c.detalle,Cantidad:c.cantidad,"Unidades":Object.entries(c.unidadesPorTipo||{}).map(([u,n])=>`${n} ${u}`).join(" + "),"Peso total":c.esPeso&&!c.pesoMixto?redondear(c.pesoTotal):"", "Unidad peso":c.esPeso&&!c.pesoMixto?c.unidadPeso:"", "Precio normal total":redondear(c.totalNormal),"Ahorro":redondear(c.ahorro), "Precio promedio":c.precioProm,Total:c.total}));}
+$("descargarCSV").onclick=()=>{const rows=exportRows();if(!rows.length){alert("No hay productos para exportar.");return;}const headers=Object.keys(rows[0]);const esc=v=>`"${String(v??"").replace(/"/g,'""')}"`;const csv=[headers.map(esc).join(","),...rows.map(r=>headers.map(h=>esc(r[h])).join(","))].join("\n");const blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="compras_super.csv";a.click();URL.revokeObjectURL(url);};
+$("descargarExcel").onclick=()=>{const rows=exportRows();if(!rows.length){alert("No hay productos para exportar.");return;}const ws=XLSX.utils.json_to_sheet(rows),wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Compras");XLSX.writeFile(wb,"compras_super.xlsx");};
+
+$("tabLista").onclick=()=>{$("tabLista").classList.add("active-tab");$("tabHistorial").classList.remove("active-tab");$("contenedorLista").style.display="block";$("contenedorHistorial").style.display="none";};
+$("tabHistorial").onclick=()=>{$("tabHistorial").classList.add("active-tab");$("tabLista").classList.remove("active-tab");$("contenedorLista").style.display="none";$("contenedorHistorial").style.display="block";mostrarHistorial();};
+window.addEventListener("beforeunload",guardarHistorial);
+window.onload=()=>{cambiarPresBtn.style.display="inline-block";mostrarModalPresupuesto();actualizarTabla();};
+</script>
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(console.error));
+}
+</script>
+</body>
+</html>
